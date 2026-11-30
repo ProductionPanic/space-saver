@@ -8,6 +8,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"sort"
 	"time"
 
@@ -15,8 +16,8 @@ import (
 	"github.com/charmbracelet/bubbles/spinner"
 	tea "github.com/charmbracelet/bubbletea"
 
-	"space-saver/internal/core"
-	"space-saver/internal/history"
+	"github.com/ProductionPanic/space-saver/internal/core"
+	"github.com/ProductionPanic/space-saver/internal/history"
 )
 
 type state int
@@ -315,7 +316,7 @@ func (m *Model) handleKey(k tea.KeyMsg) (tea.Model, tea.Cmd) {
 			m.rebuild()
 		case "o":
 			if m.mode == core.ModePreview {
-				exec.Command("explorer", m.previewDir).Start()
+				openFolder(m.previewDir)
 			}
 		}
 	}
@@ -428,6 +429,18 @@ func (m *Model) browseKey(key string) (tea.Model, tea.Cmd) {
 	}
 	m.clampCursor()
 	return m, nil
+}
+
+// openFolder shows dir in the system file manager.
+func openFolder(dir string) {
+	switch runtime.GOOS {
+	case "windows":
+		exec.Command("explorer", dir).Start()
+	case "darwin":
+		exec.Command("open", dir).Start()
+	default:
+		exec.Command("xdg-open", dir).Start()
+	}
 }
 
 func setSelected(items []*core.Item, v bool) {

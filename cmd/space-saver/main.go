@@ -12,10 +12,10 @@ import (
 
 	tea "github.com/charmbracelet/bubbletea"
 
-	"space-saver/internal/core"
-	"space-saver/internal/history"
-	"space-saver/internal/media"
-	"space-saver/internal/tui"
+	"github.com/ProductionPanic/space-saver/internal/core"
+	"github.com/ProductionPanic/space-saver/internal/history"
+	"github.com/ProductionPanic/space-saver/internal/media"
+	"github.com/ProductionPanic/space-saver/internal/tui"
 )
 
 // registry lists every available module. Adding a module = one line here.

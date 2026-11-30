@@ -1,4 +1,4 @@
-module space-saver
+module github.com/ProductionPanic/space-saver
 
 go 1.27.3
 

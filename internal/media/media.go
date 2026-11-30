@@ -12,7 +12,7 @@ import (
 	"strings"
 	"sync/atomic"
 
-	"space-saver/internal/core"
+	"github.com/ProductionPanic/space-saver/internal/core"
 )
 
 const (
@@ -131,6 +131,9 @@ func (m *Module) Match(path string, d fs.DirEntry) (*core.Item, bool) {
 		return nil, false
 	}
 	ext := strings.ToLower(filepath.Ext(path))
+	if sniffExts[ext] && !looksLikeVideo(path, ext) {
+		return nil, false // e.g. TypeScript .ts or Go's go.mod
+	}
 	it := &core.Item{Path: path}
 	var act action
 	switch {
@@ -199,9 +202,9 @@ func (m *Module) ConfirmLines(items []*core.Item) []string {
 		"Dates and photo metadata (EXIF, color profile) are kept; motion photos and HEVC/AV1 videos are skipped.",
 	}
 	if nConv > 0 {
-		lines = append(lines, fmt.Sprintf("%d old-format video(s) become .mp4; the original file is deleted (Drive keeps it in its trash for 30 days).", nConv))
+		lines = append(lines, fmt.Sprintf("%d old-format video(s) become .mp4; the original file is deleted.", nConv))
 	}
-	lines = append(lines, "Google Drive keeps the previous version of overwritten files for ~30 days (Manage versions).")
+	lines = append(lines, "There is no undo: make sure you have a backup (or version history from a sync service) first.")
 	return lines
 }
 

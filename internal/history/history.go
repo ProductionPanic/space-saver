@@ -1,6 +1,5 @@
 // Package history remembers which items were already handled, so a re-run
-// skips them, and writes a per-run log. Everything lives in
-// %APPDATA%\space-saver.
+// skips them, and writes a per-run log. Everything lives in AppDir.
 package history
 
 import (
@@ -14,12 +13,17 @@ import (
 	"time"
 )
 
+// AppDir is where history, logs and previews go: $SPACE_SAVER_HOME, or
+// space-saver in the user config dir (%APPDATA% on Windows).
 func AppDir() (string, error) {
-	base, err := os.UserConfigDir()
-	if err != nil {
-		return "", err
+	dir := os.Getenv("SPACE_SAVER_HOME")
+	if dir == "" {
+		base, err := os.UserConfigDir()
+		if err != nil {
+			return "", err
+		}
+		dir = filepath.Join(base, "space-saver")
 	}
-	dir := filepath.Join(base, "space-saver")
 	return dir, os.MkdirAll(dir, 0o755)
 }
 

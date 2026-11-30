@@ -1,0 +1,6 @@
+# Keep LF line endings everywhere, also in Windows checkouts, so gofmt and
+# the shell scripts behave the same on every platform.
+* text=auto eol=lf
+
+*.gif binary
+*.png binary

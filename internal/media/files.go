@@ -7,7 +7,7 @@ import (
 	"path/filepath"
 	"strings"
 
-	"space-saver/internal/core"
+	"github.com/ProductionPanic/space-saver/internal/core"
 )
 
 const tmpSuffix = ".space-saver-tmp"
@@ -36,8 +36,9 @@ func copyInto(dst *os.File, src string) error {
 }
 
 // replaceInPlace overwrites the original's contents (instead of delete +
-// rename) so Google Drive sees a new version of the same file: sharing,
-// links and version history are kept. The modification date is restored.
+// rename), so sync clients and backup tools see a new version of the same
+// file and keep its sharing, links and version history. The modification
+// date is restored.
 func replaceInPlace(it *core.Item, newFile string) error {
 	if err := unchanged(it); err != nil {
 		return err
@@ -48,7 +49,7 @@ func replaceInPlace(it *core.Item, newFile string) error {
 	}
 	if err := copyInto(f, newFile); err != nil {
 		f.Close()
-		return fmt.Errorf("writing failed (restore via Drive version history): %w", err)
+		return fmt.Errorf("writing failed, the original may be damaged (restore it from a backup): %w", err)
 	}
 	if err := f.Close(); err != nil {
 		return err

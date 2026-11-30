@@ -13,7 +13,7 @@ import (
 	"testing"
 	"time"
 
-	"space-saver/internal/core"
+	"github.com/ProductionPanic/space-saver/internal/core"
 )
 
 // photoLike makes a smooth image with mild noise (compresses like a photo).
@@ -227,4 +227,29 @@ func (e fsEntry) Info() (os.FileInfo, error) { return e.FileInfo, nil }
 func TestDetectTools(t *testing.T) {
 	tools := DetectTools()
 	t.Logf("ffmpeg=%s nvenc=%q · %s", tools.FFmpeg, tools.NVENC, tools.Summary())
+}
+
+func TestTypeScriptAndGoModAreNotVideos(t *testing.T) {
+	dir := t.TempDir()
+	os.WriteFile(filepath.Join(dir, "app.ts"), []byte("export const x: number = 1;\n"), 0o644)
+	os.WriteFile(filepath.Join(dir, "go.mod"), []byte("module example.com/x\n\ngo 1.26\n"), 0o644)
+	m := &Module{tools: Tools{FFmpeg: "ffmpeg", FFprobe: "ffprobe"}}
+	for _, name := range []string{"app.ts", "go.mod"} {
+		st, _ := os.Stat(filepath.Join(dir, name))
+		if it, _ := m.Match(filepath.Join(dir, name), fsEntry{st}); it != nil {
+			t.Errorf("%s matched as %s", name, it.Kind)
+		}
+	}
+}
+
+func TestRealTransportStreamIsVideo(t *testing.T) {
+	tools := pathTools(t)
+	dir := t.TempDir()
+	p := filepath.Join(dir, "rec.ts")
+	makeVideo(t, tools, p, "-c:v", "libx264", "-c:a", "aac", "-f", "mpegts")
+	m := &Module{tools: tools}
+	st, _ := os.Stat(p)
+	if it, _ := m.Match(p, fsEntry{st}); it == nil || it.Kind != kindVideo {
+		t.Fatalf("real .ts not matched as video: %+v", it)
+	}
 }

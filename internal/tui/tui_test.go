@@ -11,7 +11,7 @@ import (
 
 	tea "github.com/charmbracelet/bubbletea"
 
-	"space-saver/internal/core"
+	"github.com/ProductionPanic/space-saver/internal/core"
 )
 
 // fakeModule claims ".bin" files and "halves" them, to exercise the UI
@@ -65,6 +65,7 @@ func pump(t *testing.T, m *Model, cond func() bool) {
 }
 
 func TestFlow(t *testing.T) {
+	t.Setenv("SPACE_SAVER_HOME", t.TempDir())
 	root := t.TempDir()
 	for _, p := range []string{"a/one.bin", "a/two.bin", "b/three.bin", "four.bin", "ignored.txt"} {
 		full := filepath.Join(root, p)

@@ -8,7 +8,7 @@ import (
 
 	"golang.org/x/image/draw"
 
-	"space-saver/internal/core"
+	"github.com/ProductionPanic/space-saver/internal/core"
 )
 
 // compressJPEG re-encodes a JPEG, optionally downscaling it, and copies the

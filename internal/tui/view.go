@@ -6,7 +6,7 @@ import (
 	"strings"
 	"time"
 
-	"space-saver/internal/core"
+	"github.com/ProductionPanic/space-saver/internal/core"
 )
 
 func itoa(n int) string { return strconv.Itoa(n) }
@@ -36,7 +36,7 @@ func (m *Model) viewScanning() string {
 	b.WriteString(m.header(m.root))
 	fmt.Fprintf(&b, "  %s Indexing… %s items · %s\n", m.spin.View(), bold.Render(itoa(m.scan.Count)), bold.Render(core.HumanBytes(m.scan.Bytes)))
 	b.WriteString("  " + dim.Render(truncLeft(m.scan.Dir, max(20, m.w-4))) + "\n\n")
-	b.WriteString("  " + dim.Render("Files that are only in the cloud are not downloaded for this step.") + "\n\n")
+	b.WriteString("  " + dim.Render("Nothing is changed while indexing.") + "\n\n")
 	b.WriteString("  " + help("q", "quit") + "\n")
 	return b.String()
 }
@@ -194,11 +194,13 @@ func (m *Model) folderLine(f *folderRow, cur bool, w int) string {
 		box = warnStyle.Render("[~]")
 	}
 	stats := fmt.Sprintf("%6d files %10s", len(f.items), core.HumanBytes(f.size))
+	const selW = 28 // fixed, so the columns line up whether or not a folder has a selection
 	sel := ""
 	if f.selected > 0 {
 		sel = fmt.Sprintf("  %d selected · %s", f.selected, core.HumanBytes(f.selSize))
 	}
-	nameW := max(10, w-2-3-1-len(stats)-2-len(sel))
+	sel = padRight(sel, selW)
+	nameW := max(10, w-2-3-1-len(stats)-2-selW)
 	name := padRight(truncLeft(f.name, nameW), nameW)
 	if cur {
 		name = cursorStyle.Render(name)
@@ -327,7 +329,7 @@ func (m *Model) viewDone() string {
 		for _, r := range m.recent {
 			b.WriteString(m.resultLine(r, max(40, m.w-2)) + "\n")
 		}
-		b.WriteString("\n  " + help("o", "open folder in Explorer", "b", "back to list", "q", "quit") + "\n")
+		b.WriteString("\n  " + help("o", "open folder", "b", "back to list", "q", "quit") + "\n")
 		return b.String()
 	}
 
@@ -349,7 +351,7 @@ func (m *Model) viewDone() string {
 	if m.logPath != "" {
 		b.WriteString("  Log: " + dim.Render(m.logPath) + "\n")
 	}
-	b.WriteString("  " + dim.Render("Drive keeps old versions ~30 days, so the freed space shows up in your quota gradually.") + "\n\n")
+	b.WriteString("\n")
 	b.WriteString("  " + help("b", "back to list", "q", "quit") + "\n")
 	return b.String()
 }

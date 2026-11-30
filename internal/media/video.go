@@ -9,11 +9,12 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"strconv"
 	"strings"
 	"time"
 
-	"space-saver/internal/core"
+	"github.com/ProductionPanic/space-saver/internal/core"
 )
 
 type Encoder int
@@ -39,9 +40,21 @@ type Tools struct {
 }
 
 // bundledDir holds an optional extra ffmpeg build, e.g. an older one whose
-// NVENC API matches a GPU that no longer gets driver updates.
+// NVENC API matches a GPU that no longer gets driver updates
+// (%LOCALAPPDATA%\space-saverfmpeg-nvencin on Windows).
 func bundledDir() string {
-	return filepath.Join(os.Getenv("LOCALAPPDATA"), "space-saver", "ffmpeg-nvenc", "bin")
+	base, err := os.UserCacheDir()
+	if err != nil {
+		return ""
+	}
+	return filepath.Join(base, "space-saver", "ffmpeg-nvenc", "bin")
+}
+
+func exe(name string) string {
+	if runtime.GOOS == "windows" {
+		return name + ".exe"
+	}
+	return name
 }
 
 func DetectTools() Tools {
@@ -52,13 +65,13 @@ func DetectTools() Tools {
 			t.FFprobe = q
 		}
 	}
-	bundled := filepath.Join(bundledDir(), "ffmpeg.exe")
-	if _, err := os.Stat(bundled); err != nil {
+	bundled := filepath.Join(bundledDir(), exe("ffmpeg"))
+	if _, err := os.Stat(bundled); bundledDir() == "" || err != nil {
 		bundled = ""
 	}
 	if t.FFmpeg == "" || t.FFprobe == "" {
 		if bundled != "" {
-			t.FFmpeg, t.FFprobe = bundled, filepath.Join(bundledDir(), "ffprobe.exe")
+			t.FFmpeg, t.FFprobe = bundled, filepath.Join(bundledDir(), exe("ffprobe"))
 		} else {
 			t.FFmpeg, t.FFprobe = "", ""
 		}

@@ -5,7 +5,7 @@ import (
 	"sort"
 	"sync"
 
-	"space-saver/internal/history"
+	"github.com/ProductionPanic/space-saver/internal/history"
 )
 
 // Events sent by Run.

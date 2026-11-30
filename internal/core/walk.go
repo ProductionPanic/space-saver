@@ -6,7 +6,7 @@ import (
 	"strings"
 	"time"
 
-	"space-saver/internal/history"
+	"github.com/ProductionPanic/space-saver/internal/history"
 )
 
 type WalkProgress struct {
