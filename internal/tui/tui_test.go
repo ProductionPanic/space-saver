@@ -1,0 +1,129 @@
+package tui
+
+import (
+	"context"
+	"io/fs"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+	"time"
+
+	tea "github.com/charmbracelet/bubbletea"
+
+	"space-saver/internal/core"
+)
+
+// fakeModule claims ".bin" files and "halves" them, to exercise the UI
+// without the media module.
+type fakeModule struct{}
+
+func (fakeModule) ID() string   { return "fake" }
+func (fakeModule) Name() string { return "Fake" }
+func (fakeModule) Info() string { return "fake info" }
+func (fakeModule) Match(p string, d fs.DirEntry) (*core.Item, bool) {
+	if d.IsDir() || filepath.Ext(p) != ".bin" {
+		return nil, false
+	}
+	info, _ := d.Info()
+	return &core.Item{Path: p, Kind: "BIN", Size: info.Size(), ModTime: info.ModTime(), Actionable: true, Selected: true}, false
+}
+func (fakeModule) Options() []core.Option                   { return nil }
+func (fakeModule) Estimate(it *core.Item) int64             { return it.Size / 2 }
+func (fakeModule) ConfirmLines(items []*core.Item) []string { return []string{"fake confirm"} }
+func (fakeModule) CanPreview() bool                         { return false }
+func (fakeModule) Lane(*core.Item) string                   { return "x" }
+func (fakeModule) LaneWorkers(string) int                   { return 2 }
+func (fakeModule) Process(ctx context.Context, it *core.Item, job core.Job) core.Result {
+	return core.Result{Status: core.StatusOK, OldSize: it.Size, NewSize: it.Size / 2}
+}
+
+func key(s string) tea.KeyMsg {
+	switch s {
+	case " ":
+		return tea.KeyMsg{Type: tea.KeySpace, Runes: []rune(" ")}
+	case "tab":
+		return tea.KeyMsg{Type: tea.KeyTab}
+	case "enter":
+		return tea.KeyMsg{Type: tea.KeyEnter}
+	}
+	return tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune(s)}
+}
+
+// pump feeds events from the model's channel back into Update until cond.
+func pump(t *testing.T, m *Model, cond func() bool) {
+	t.Helper()
+	deadline := time.After(5 * time.Second)
+	for !cond() {
+		select {
+		case ev := <-m.events:
+			m.Update(ev)
+		case <-deadline:
+			t.Fatal("timeout")
+		}
+	}
+}
+
+func TestFlow(t *testing.T) {
+	root := t.TempDir()
+	for _, p := range []string{"a/one.bin", "a/two.bin", "b/three.bin", "four.bin", "ignored.txt"} {
+		full := filepath.Join(root, p)
+		os.MkdirAll(filepath.Dir(full), 0o755)
+		os.WriteFile(full, make([]byte, 1000*(len(p))), 0o644)
+	}
+	m := New(root, []core.Module{fakeModule{}}, nil, t.TempDir())
+	m.Update(tea.WindowSizeMsg{Width: 120, Height: 30})
+	m.Init()
+	pump(t, m, func() bool { return m.st == stBrowse })
+	if len(m.items) != 4 {
+		t.Fatalf("items %d, want 4", len(m.items))
+	}
+	v := m.View()
+	t.Log("\n" + v)
+	for _, want := range []string{"BIN", "4", "one.bin", "fake info"} {
+		if !strings.Contains(v, want) {
+			t.Errorf("browse view missing %q", want)
+		}
+	}
+	// Folders tab, deselect folder "a"
+	m.Update(key("tab"))
+	m.Update(key("tab"))
+	if !m.tabs[m.tabIdx].folders {
+		t.Fatalf("expected folders tab, got %+v", m.tabs[m.tabIdx])
+	}
+	for i, f := range m.folders {
+		if f.name == "a" {
+			m.cursor = i
+		}
+	}
+	m.Update(key(" "))
+	if got := len(m.selected()); got != 2 {
+		t.Fatalf("selected %d after deselecting folder a, want 2", got)
+	}
+	// open folder b
+	for i, f := range m.folders {
+		if f.name == "b" {
+			m.cursor = i
+		}
+	}
+	m.Update(key("enter"))
+	if m.folderFilter != "b" || len(m.rows) != 1 {
+		t.Fatalf("folder filter %q rows %d", m.folderFilter, len(m.rows))
+	}
+	m.Update(key("c"))
+	if m.st != stConfirm || !strings.Contains(m.View(), "fake confirm") {
+		t.Fatal("confirm screen not shown")
+	}
+	m.Update(key("y"))
+	pump(t, m, func() bool { return m.st == stDone })
+	if m.okCount != 2 || m.saved <= 0 {
+		t.Fatalf("ok %d saved %d", m.okCount, m.saved)
+	}
+	if !strings.Contains(m.View(), "Saved") {
+		t.Error("done view missing summary")
+	}
+	m.Update(key("b"))
+	if m.st != stBrowse || len(m.selected()) != 0 {
+		t.Errorf("after run: state %v, selected %d", m.st, len(m.selected()))
+	}
+}
