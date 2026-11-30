@@ -6,6 +6,8 @@ import (
 	"strings"
 	"time"
 
+	"github.com/charmbracelet/x/ansi"
+
 	"github.com/ProductionPanic/space-saver/internal/core"
 )
 
@@ -23,6 +25,8 @@ func (m *Model) View() string {
 		return m.viewRunning()
 	case stDone:
 		return m.viewDone()
+	case stModules:
+		return m.viewModules()
 	}
 	return ""
 }
@@ -53,7 +57,7 @@ func (m *Model) viewBrowse() string {
 	kinds := map[string]*agg{}
 	var selN int
 	var selSize, est int64
-	for _, it := range m.items {
+	for _, it := range m.visible() {
 		a := kinds[it.Kind]
 		if a == nil {
 			a = &agg{}
@@ -79,7 +83,7 @@ func (m *Model) viewBrowse() string {
 		dim.Render("→ rough estimate: saves ~")+okStyle.Render(core.HumanBytes(est)))
 
 	// one settings line per module, so they don't wrap
-	for _, mod := range m.mods {
+	for _, mod := range m.activeMods() {
 		var opts []string
 		for _, o := range mod.Options() {
 			opts = append(opts, dim.Render(o.Label+":")+" "+o.Value()+" "+keyStyle.Render("["+o.Key+"]"))
@@ -89,7 +93,7 @@ func (m *Model) viewBrowse() string {
 		}
 	}
 	var infos []string
-	for _, mod := range m.mods {
+	for _, mod := range m.activeMods() {
 		if s := mod.Info(); s != "" {
 			infos = append(infos, s)
 		}
@@ -152,8 +156,8 @@ func (m *Model) viewBrowse() string {
 		if enter != "" {
 			pairs = append(pairs, "enter", enter)
 		}
-		pairs = append(pairs, "s", "sort", "v", "preview file", "P", "preview sample", "c", "start", "q", "quit")
-		b.WriteString("  " + help(pairs...) + "\n")
+		pairs = append(pairs, "s", "sort", "v", "preview file", "P", "preview sample", "c", "start", "m", "modules", "q", "quit")
+		b.WriteString("  " + ansi.Truncate(help(pairs...), max(10, m.w-3), "…") + "\n")
 	}
 	return b.String()
 }

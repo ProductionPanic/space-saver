@@ -53,7 +53,7 @@ the CPU.
 
 ```
 space-saver [folder]              index a folder (default: the current one) with all modules
-space-saver -m media [folder]     only run the given modules (comma separated)
+space-saver -m media [folder]     start with only these modules switched on (comma separated)
 ```
 
 space-saver first indexes the folder: it reads only names and sizes, and
@@ -73,6 +73,7 @@ changes nothing. Then you choose what to process.
 | `e` | media: switch the video encoder (GPU / CPU) |
 | `i` | dev folders: select projects idle for at least any / 30d / 90d / 180d / 1 year |
 | `d` | dev folders: Recycle Bin / Trash, or delete permanently |
+| `m` | switch modules on and off |
 | `c` | process the selection (asks for confirmation first) |
 | `q` | quit; while processing, stop safely |
 
@@ -195,7 +196,10 @@ directory (`%APPDATA%` on Windows, `~/Library/Application Support` on macOS,
 | `media` | Compresses photos (JPEG) and videos (to H.265). |
 | `devjunk` | Removes dependency and build folders of idle projects. |
 
-Run a single module with `-m`, for example `space-saver -m devjunk ~/projects`.
+All modules scan the folder together. Press `m` to switch modules on and
+off: a switched-off module's items are hidden, left out of the totals and
+never processed, and switching it back on is instant (no rescan). `-m` picks
+which modules start switched on, for example `space-saver -m devjunk ~/projects`.
 Ideas for more modules are in [ROADMAP.md](ROADMAP.md); to build one, see
 [CONTRIBUTING.md](CONTRIBUTING.md#adding-a-module).
 

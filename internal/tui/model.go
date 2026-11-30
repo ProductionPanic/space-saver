@@ -28,6 +28,7 @@ const (
 	stConfirm
 	stRunning
 	stDone
+	stModules // module on/off panel
 )
 
 type tab struct {
@@ -51,11 +52,13 @@ type activeJob struct {
 }
 
 type Model struct {
-	root   string
-	mods   []core.Module
-	hist   *history.History
-	tmpDir string
-	events chan any
+	root     string
+	mods     []core.Module
+	disabled map[core.Module]bool
+	modCur   int
+	hist     *history.History
+	tmpDir   string
+	events   chan any
 
 	st   state
 	w, h int
@@ -112,11 +115,53 @@ func New(root string, mods []core.Module, hist *history.History, tmpDir string) 
 	sp.Style = accent
 	return &Model{
 		root: root, mods: mods, hist: hist, tmpDir: tmpDir,
-		events: make(chan any, 512),
-		spin:   sp,
-		bar:    progress.New(progress.WithDefaultGradient(), progress.WithWidth(50)),
-		jbar:   progress.New(progress.WithDefaultGradient(), progress.WithWidth(20)),
+		disabled: map[core.Module]bool{},
+		events:   make(chan any, 512),
+		spin:     sp,
+		bar:      progress.New(progress.WithDefaultGradient(), progress.WithWidth(50)),
+		jbar:     progress.New(progress.WithDefaultGradient(), progress.WithWidth(20)),
 	}
+}
+
+// SetEnabled switches a module on or off. A switched-off module still scans,
+// but its items are hidden, not counted and never processed.
+func (m *Model) SetEnabled(mod core.Module, on bool) {
+	m.disabled[mod] = !on
+	if len(m.tabs) > 0 {
+		label := m.tabs[m.tabIdx].label
+		m.buildTabs()
+		m.tabIdx = 0
+		for i, t := range m.tabs {
+			if t.label == label {
+				m.tabIdx = i
+			}
+		}
+		m.rebuild()
+	}
+}
+
+func (m *Model) enabled(mod core.Module) bool { return !m.disabled[mod] }
+
+// activeMods are the modules that are switched on.
+func (m *Model) activeMods() []core.Module {
+	var out []core.Module
+	for _, mod := range m.mods {
+		if m.enabled(mod) {
+			out = append(out, mod)
+		}
+	}
+	return out
+}
+
+// visible are the items of switched-on modules.
+func (m *Model) visible() []*core.Item {
+	var out []*core.Item
+	for _, it := range m.items {
+		if m.enabled(it.Module) {
+			out = append(out, it)
+		}
+	}
+	return out
 }
 
 func waitFor(ch chan any) tea.Cmd { return func() tea.Msg { return <-ch } }
@@ -291,6 +336,21 @@ func (m *Model) handleKey(k tea.KeyMsg) (tea.Model, tea.Cmd) {
 		}
 	case stBrowse:
 		return m.browseKey(key)
+	case stModules:
+		switch key {
+		case "up", "k":
+			m.modCur = max(0, m.modCur-1)
+		case "down", "j":
+			m.modCur = min(len(m.mods)-1, m.modCur+1)
+		case " ", "x", "enter":
+			mod := m.mods[m.modCur]
+			m.SetEnabled(mod, !m.enabled(mod))
+		case "esc", "m", "q":
+			m.st = stBrowse
+			m.clampCursor()
+		case "ctrl+c":
+			return m, tea.Quit
+		}
 	case stConfirm:
 		switch key {
 		case "y", "Y":
@@ -416,6 +476,8 @@ func (m *Model) browseKey(key string) (tea.Model, tea.Cmd) {
 		}
 		rand.Shuffle(len(pool), func(i, j int) { pool[i], pool[j] = pool[j], pool[i] })
 		return m, m.startRun(core.ModePreview, pool[:min(6, len(pool))])
+	case "m":
+		m.st = stModules
 	case "c":
 		if len(m.selected()) == 0 {
 			m.flash = "Nothing selected"
@@ -423,7 +485,7 @@ func (m *Model) browseKey(key string) (tea.Model, tea.Cmd) {
 		}
 		m.st = stConfirm
 	default:
-		for _, mod := range m.mods {
+		for _, mod := range m.activeMods() {
 			for _, o := range mod.Options() {
 				if o.Key == key {
 					o.Cycle()
@@ -458,7 +520,7 @@ func setSelected(items []*core.Item, v bool) {
 
 func (m *Model) selected() []*core.Item {
 	var out []*core.Item
-	for _, it := range m.items {
+	for _, it := range m.visible() {
 		if it.Selected && it.Actionable {
 			out = append(out, it)
 		}
@@ -517,7 +579,7 @@ func (m *Model) buildTabs() {
 	m.tabs = []tab{{label: "All"}}
 	seen := map[string]bool{}
 	var kinds []string
-	for _, it := range m.items {
+	for _, it := range m.visible() {
 		if !seen[it.Kind] {
 			seen[it.Kind] = true
 			kinds = append(kinds, it.Kind)
@@ -533,7 +595,7 @@ func (m *Model) buildTabs() {
 func (m *Model) viewItems() []*core.Item {
 	t := m.tabs[m.tabIdx]
 	var out []*core.Item
-	for _, it := range m.items {
+	for _, it := range m.visible() {
 		if t.kind != "" && it.Kind != t.kind {
 			continue
 		}
@@ -594,7 +656,7 @@ func (m *Model) rowCount() int {
 
 func (m *Model) listHeight() int {
 	optLines := 0
-	for _, mod := range m.mods {
+	for _, mod := range m.activeMods() {
 		if len(mod.Options()) > 0 {
 			optLines++
 		}

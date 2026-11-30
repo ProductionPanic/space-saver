@@ -155,3 +155,58 @@ func TestScreenFitsWithAllModules(t *testing.T) {
 		}
 	}
 }
+
+func TestToggleModules(t *testing.T) {
+	t.Setenv("SPACE_SAVER_HOME", t.TempDir())
+	root := t.TempDir()
+	for _, p := range []string{"site/package.json", "site/node_modules/x.js", "photos/a.jpg"} {
+		full := filepath.Join(root, p)
+		os.MkdirAll(filepath.Dir(full), 0o755)
+		os.WriteFile(full, make([]byte, 300<<10), 0o644)
+	}
+	med, dj := media.New(), devjunk.New()
+	m := New(root, []core.Module{med, dj}, nil, t.TempDir())
+	m.SetEnabled(dj, false) // like -m media
+	m.Update(tea.WindowSizeMsg{Width: 120, Height: 30})
+	m.Init()
+	pump(t, m, func() bool { return m.st == stBrowse })
+
+	if v := m.View(); strings.Contains(v, "node_modules") || strings.Contains(v, "[i]") {
+		t.Fatal("devjunk is off but its items or options are shown")
+	}
+	for _, tb := range m.tabs {
+		if tb.kind == "DIR" {
+			t.Fatal("DIR tab shown for a switched-off module")
+		}
+	}
+
+	// open the panel, move to devjunk, switch it on
+	m.Update(key("m"))
+	if m.st != stModules || !strings.Contains(m.View(), "Dev folders") {
+		t.Fatal("module panel not shown")
+	}
+	t.Log("\n" + m.View())
+	m.Update(tea.KeyMsg{Type: tea.KeyDown})
+	m.Update(key(" "))
+	m.Update(tea.KeyMsg{Type: tea.KeyEsc})
+	if m.st != stBrowse {
+		t.Fatal("esc did not close the panel")
+	}
+	if v := m.View(); !strings.Contains(v, "node_modules") || !strings.Contains(v, "[i]") {
+		t.Fatal("devjunk switched on but not shown")
+	}
+
+	// switch media off: its selected photo must not be processed
+	m.Update(key("m"))
+	m.Update(tea.KeyMsg{Type: tea.KeyUp})
+	m.Update(key(" "))
+	m.Update(key("m"))
+	for _, it := range m.selected() {
+		if it.Module == med {
+			t.Fatalf("%s is selected although media is off", it.Rel)
+		}
+	}
+	if strings.Contains(m.View(), "a.jpg") {
+		t.Error("media is off but a.jpg is listed")
+	}
+}

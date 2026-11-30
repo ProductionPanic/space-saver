@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	tea "github.com/charmbracelet/bubbletea"
@@ -33,7 +34,7 @@ func main() {
 	for _, r := range registry {
 		ids = append(ids, r.id)
 	}
-	modFlag := flag.String("m", strings.Join(ids, ","), "modules to run, comma separated: "+strings.Join(ids, ", "))
+	modFlag := flag.String("m", strings.Join(ids, ","), "modules switched on at start, comma separated ("+strings.Join(ids, ", ")+"); toggle them with m in the UI")
 	flag.Usage = func() {
 		fmt.Fprintf(os.Stderr, "Usage: space-saver [-m modules] [folder]\n\n")
 		flag.PrintDefaults()
@@ -60,15 +61,21 @@ func main() {
 		want[strings.TrimSpace(id)] = true
 	}
 	fmt.Println("space-saver: checking tools…")
-	var mods []core.Module
-	for _, r := range registry {
-		if want[r.id] {
-			mods = append(mods, r.new())
-			delete(want, r.id)
+	for id := range want {
+		if !slices.Contains(ids, id) {
+			fail(fmt.Errorf("unknown module %q (available: %s)", id, strings.Join(ids, ", ")))
 		}
 	}
-	for id := range want {
-		fail(fmt.Errorf("unknown module %q (available: %s)", id, strings.Join(ids, ", ")))
+	// Every module scans, so switching one on in the UI needs no rescan;
+	// -m only decides which ones start switched on.
+	var mods []core.Module
+	var off []core.Module
+	for _, r := range registry {
+		mod := r.new()
+		mods = append(mods, mod)
+		if !want[r.id] {
+			off = append(off, mod)
+		}
 	}
 
 	hist, err := history.Load()
@@ -83,6 +90,9 @@ func main() {
 	defer os.RemoveAll(tmp)
 
 	m := tui.New(root, mods, hist, tmp)
+	for _, mod := range off {
+		m.SetEnabled(mod, false)
+	}
 	_, runErr := tea.NewProgram(m, tea.WithAltScreen()).Run()
 	m.Shutdown()
 	if s := m.Summary(); s != "" {
