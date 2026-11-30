@@ -1,10 +1,11 @@
 # space-saver 🗜️
 
 Win back disk space without losing what matters. space-saver indexes a folder,
-shows you where the space goes, and shrinks what you select: photos are
-re-encoded, and videos are converted to H.265 with a quality loss that is hard
-to notice. It runs as a single Go binary with a terminal UI. Modules are
-pluggable, so other kinds of clean-up can be added later.
+shows you where the space goes, and cleans up what you select: photos and
+videos are recompressed with a quality loss that is hard to notice, and
+leftover `node_modules`, `target`, `.venv` and other build folders of projects
+you no longer work on go to the Recycle Bin. It runs as a single Go binary
+with a terminal UI, and modules are pluggable.
 
 ![space-saver: browsing a folder of photos and videos, then compressing them](docs/demo.gif)
 
@@ -14,6 +15,7 @@ pluggable, so other kinds of clean-up can be added later.
 * **Preview first:** compress one file or a random sample into a separate folder and compare them side by side. Nothing in your folder changes.
 * **Careful by default:** a file is only replaced when the result is at least 10% smaller. Each new video is checked before it replaces the original, and dates and photo metadata are kept.
 * **Fast:** photos are compressed in parallel, and videos can use the GPU (NVIDIA NVENC) or the CPU (x265).
+* **Clear out old projects:** dependency and build folders of 20+ ecosystems, only where the project file that creates them is present, with how long each project has been idle.
 * **Remembers its work:** files it already handled are skipped on the next run.
 * **Extensible:** a module only decides what it matches and how to process one item. The UI, selection, progress, history and logs are shared.
 
@@ -65,10 +67,12 @@ changes nothing. Then you choose what to process.
 | `tab` / `shift+tab` | switch view: All, per type (IMG, VID), Folders |
 | `enter` | open the folder under the cursor (`esc` goes back) |
 | `s` | sort by size or by name |
-| `v` | preview the file under the cursor |
-| `P` | preview a random sample of 6 selected files |
-| `p` | cycle the preset |
-| `e` | switch the video encoder (GPU / CPU) |
+| `v` | media: preview the file under the cursor |
+| `P` | media: preview a random sample of 6 selected files |
+| `p` | media: cycle the preset |
+| `e` | media: switch the video encoder (GPU / CPU) |
+| `i` | dev folders: select projects idle for at least any / 30d / 90d / 180d / 1 year |
+| `d` | dev folders: Recycle Bin / Trash, or delete permanently |
 | `c` | process the selection (asks for confirmation first) |
 | `q` | quit; while processing, stop safely |
 
@@ -133,6 +137,43 @@ Linux). At startup, space-saver tests NVENC with the ffmpeg on your `PATH` and
 then with that build, and uses the first one that works. The header shows which
 one is used.
 
+### Dev folders (`devjunk` module)
+
+Lists dependency and build folders that the project's own tooling recreates.
+A folder only matches when the file that produces it sits next to it (for
+virtualenvs: `pyvenv.cfg` inside it), so a random `bin`, `build` or `vendor`
+folder is never touched:
+
+| Folder | Only when next to it |
+|--------|----------------------|
+| `node_modules`, `.next`, `.nuxt`, `.svelte-kit`, `.turbo`, `.parcel-cache`, `.angular`, `.vite` | `package.json` |
+| `target` | `Cargo.toml` (Rust) or `pom.xml` (Maven) |
+| `.venv`, `venv`, `env` | `pyvenv.cfg` inside |
+| `__pycache__`, `.pytest_cache`, `.mypy_cache`, `.ruff_cache`, `.tox` | always (caches) |
+| `bin`, `obj` | a `.csproj`, `.fsproj` or `.vbproj` |
+| `.gradle`, `build` | `build.gradle(.kts)` or `settings.gradle(.kts)` |
+| `build`, `.dart_tool` | `pubspec.yaml` (Flutter/Dart) |
+| `vendor` | `composer.json` (PHP) |
+| `Pods` | `Podfile` |
+| `.terraform` | `*.tf` |
+| `zig-cache`, `.zig-cache`, `zig-out` | `build.zig` |
+| `cmake-build-*` | `CMakeLists.txt` |
+| `.stack-work` | `stack.yaml` |
+| `_build`, `deps` | `mix.exs` |
+| `elm-stuff` | `elm.json` |
+
+Each folder shows its size and how long its project has been idle: the newest
+change to the project's files (a few levels deep, ignoring the junk folders)
+or to its git index. By default, projects idle for 90 days or more are
+selected; cycle that with `i`.
+
+Folders go to the Recycle Bin (Windows) or Trash (macOS, Linux) so you can
+still restore them, which also means the space only comes back once you empty
+it. If Windows can't recycle a folder (too big for the bin, or a drive
+without one), it asks before deleting it for good. `d` switches to deleting
+permanently, which is faster. A pnpm `node_modules` mostly holds hard links
+into pnpm's store, so removing it frees less than its listed size.
+
 ### Storage
 
 History, logs and previews live in `space-saver` in your user config
@@ -152,10 +193,11 @@ directory (`%APPDATA%` on Windows, `~/Library/Application Support` on macOS,
 | Module | What it does |
 |--------|--------------|
 | `media` | Compresses photos (JPEG) and videos (to H.265). |
+| `devjunk` | Removes dependency and build folders of idle projects. |
 
-Ideas for future modules: leftover development folders (`node_modules`,
-`target`, `.venv`, …), duplicate files, and large files you haven't opened in
-years. See [CONTRIBUTING.md](CONTRIBUTING.md#adding-a-module).
+Run a single module with `-m`, for example `space-saver -m devjunk ~/projects`.
+Ideas for more modules are in [ROADMAP.md](ROADMAP.md); to build one, see
+[CONTRIBUTING.md](CONTRIBUTING.md#adding-a-module).
 
 ## Contributing
 

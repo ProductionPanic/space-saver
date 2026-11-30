@@ -12,6 +12,8 @@ import (
 	tea "github.com/charmbracelet/bubbletea"
 
 	"github.com/ProductionPanic/space-saver/internal/core"
+	"github.com/ProductionPanic/space-saver/internal/devjunk"
+	"github.com/ProductionPanic/space-saver/internal/media"
 )
 
 // fakeModule claims ".bin" files and "halves" them, to exercise the UI
@@ -126,5 +128,30 @@ func TestFlow(t *testing.T) {
 	m.Update(key("b"))
 	if m.st != stBrowse || len(m.selected()) != 0 {
 		t.Errorf("after run: state %v, selected %d", m.st, len(m.selected()))
+	}
+}
+
+// The browse screen must fit the terminal exactly, whatever modules are on.
+func TestScreenFitsWithAllModules(t *testing.T) {
+	t.Setenv("SPACE_SAVER_HOME", t.TempDir())
+	root := t.TempDir()
+	for _, p := range []string{"site/package.json", "site/node_modules/x.js", "photos/a.jpg"} {
+		full := filepath.Join(root, p)
+		os.MkdirAll(filepath.Dir(full), 0o755)
+		os.WriteFile(full, make([]byte, 300<<10), 0o644)
+	}
+	m := New(root, []core.Module{media.New(), devjunk.New()}, nil, t.TempDir())
+	m.Update(tea.WindowSizeMsg{Width: 120, Height: 30})
+	m.Init()
+	pump(t, m, func() bool { return m.st == stBrowse })
+	v := m.View()
+	t.Log("\n" + v)
+	if lines := strings.Count(v, "\n"); lines > 30 {
+		t.Errorf("browse view is %d lines, terminal is 30", lines)
+	}
+	for _, want := range []string{"node_modules", "a.jpg", "[p]", "[i]", "[d]"} {
+		if !strings.Contains(v, want) {
+			t.Errorf("view missing %q", want)
+		}
 	}
 }

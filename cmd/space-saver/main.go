@@ -13,6 +13,7 @@ import (
 	tea "github.com/charmbracelet/bubbletea"
 
 	"github.com/ProductionPanic/space-saver/internal/core"
+	"github.com/ProductionPanic/space-saver/internal/devjunk"
 	"github.com/ProductionPanic/space-saver/internal/history"
 	"github.com/ProductionPanic/space-saver/internal/media"
 	"github.com/ProductionPanic/space-saver/internal/tui"
@@ -24,6 +25,7 @@ var registry = []struct {
 	new func() core.Module
 }{
 	{"media", func() core.Module { return media.New() }},
+	{"devjunk", func() core.Module { return devjunk.New() }},
 }
 
 func main() {

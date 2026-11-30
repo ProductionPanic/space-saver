@@ -271,7 +271,11 @@ func (m *Model) finishJob(r core.Result) {
 			it.Path = r.NewPath
 			it.Rel, _ = filepath.Rel(m.root, r.NewPath)
 		}
-		it.Done, it.Selected, it.Note = true, false, "done ("+pct(r.Saved(), r.OldSize)+")"
+		note := "done (" + pct(r.Saved(), r.OldSize) + ")"
+		if r.NewSize == 0 {
+			note = "removed"
+		}
+		it.Done, it.Selected, it.Note = true, false, note
 	case core.StatusSkipped:
 		it.Done, it.Selected, it.Note = true, false, r.Reason
 	}
@@ -423,6 +427,7 @@ func (m *Model) browseKey(key string) (tea.Model, tea.Cmd) {
 			for _, o := range mod.Options() {
 				if o.Key == key {
 					o.Cycle()
+					m.rebuild()
 				}
 			}
 		}
@@ -587,7 +592,15 @@ func (m *Model) rowCount() int {
 	return len(m.rows)
 }
 
-func (m *Model) listHeight() int { return max(3, m.h-12) }
+func (m *Model) listHeight() int {
+	optLines := 0
+	for _, mod := range m.mods {
+		if len(mod.Options()) > 0 {
+			optLines++
+		}
+	}
+	return max(3, m.h-11-optLines)
+}
 
 func (m *Model) clampCursor() {
 	if m.st != stBrowse || len(m.tabs) == 0 {

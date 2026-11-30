@@ -40,6 +40,9 @@ sh docs/demo-media.sh /tmp/demo-media    # fictional photos and videos (needs ff
   checking the rendered view, with a fake module (`internal/tui/tui_test.go`).
 - Anything that replaces or deletes files needs a test that proves the
   original survives failure and cancellation.
+- Moving to the real Recycle Bin / Trash is only tested when you ask for it,
+  because it leaves an item there:
+  `SPACE_SAVER_TEST_TRASH=1 go test ./internal/devjunk -run TestMoveToTrash`.
 
 ## Code layout
 
@@ -48,6 +51,7 @@ cmd/space-saver/     main package: flags and the module registry
 internal/core/       Item and Module types, the folder walk, the job runner
 internal/history/    "already handled" history, per-run logs, the app directory
 internal/media/      the media module: JPEG and video compression, ffmpeg detection
+internal/devjunk/    the devjunk module: project build folders, Recycle Bin / Trash
 internal/tui/        Bubble Tea screens: scanning, list, confirm, progress, done
 docs/                demo GIF, its VHS tape and the demo-media generator
 ```

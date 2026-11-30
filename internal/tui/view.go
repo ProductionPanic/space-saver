@@ -78,13 +78,16 @@ func (m *Model) viewBrowse() string {
 		accent.Render(itoa(selN)), accent.Render(core.HumanBytes(selSize)),
 		dim.Render("→ rough estimate: saves ~")+okStyle.Render(core.HumanBytes(est)))
 
-	var opts []string
+	// one settings line per module, so they don't wrap
 	for _, mod := range m.mods {
+		var opts []string
 		for _, o := range mod.Options() {
 			opts = append(opts, dim.Render(o.Label+":")+" "+o.Value()+" "+keyStyle.Render("["+o.Key+"]"))
 		}
+		if len(opts) > 0 {
+			b.WriteString("  " + strings.Join(opts, "   ") + "\n")
+		}
 	}
-	b.WriteString("  " + strings.Join(opts, "   ") + "\n")
 	var infos []string
 	for _, mod := range m.mods {
 		if s := mod.Info(); s != "" {
@@ -149,7 +152,7 @@ func (m *Model) viewBrowse() string {
 		if enter != "" {
 			pairs = append(pairs, "enter", enter)
 		}
-		pairs = append(pairs, "s", "sort", "v", "preview file", "P", "preview sample", "c", "compress", "q", "quit")
+		pairs = append(pairs, "s", "sort", "v", "preview file", "P", "preview sample", "c", "start", "q", "quit")
 		b.WriteString("  " + help(pairs...) + "\n")
 	}
 	return b.String()
@@ -230,7 +233,12 @@ func (m *Model) viewConfirm() string {
 		}
 		b.WriteString("\n")
 	}
-	b.WriteString("  " + dim.Render("Tip: press n, then P to try a sample first and compare the files side by side.") + "\n\n")
+	for _, it := range sel {
+		if it.Module.CanPreview() {
+			b.WriteString("  " + dim.Render("Tip: press n, then P to try a sample first and compare the files side by side.") + "\n\n")
+			break
+		}
+	}
 	b.WriteString("  " + help("y", "start", "n", "back") + "\n")
 	return b.String()
 }
@@ -257,7 +265,7 @@ func (m *Model) resultLine(r core.Result, w int) string {
 
 func (m *Model) viewRunning() string {
 	var b strings.Builder
-	what := "Compressing"
+	what := "Working"
 	if m.mode == core.ModePreview {
 		what = "Making preview"
 	}
@@ -334,7 +342,7 @@ func (m *Model) viewDone() string {
 	}
 
 	old := m.doneBytes
-	fmt.Fprintf(&b, "  %d items processed: %s compressed · %s skipped · %s failed\n",
+	fmt.Fprintf(&b, "  %d items processed: %s done · %s skipped · %s failed\n",
 		m.doneCount, okStyle.Render(itoa(m.okCount)), dim.Render(itoa(m.skipCount)), errStyle.Render(itoa(m.failCount)))
 	fmt.Fprintf(&b, "  Saved %s %s\n\n", okStyle.Render(core.HumanBytes(m.saved)), dim.Render("("+pct(m.saved, old)+" of what was processed)"))
 	if len(m.failures) > 0 {
