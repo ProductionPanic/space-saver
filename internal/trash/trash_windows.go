@@ -1,4 +1,4 @@
-package devjunk
+package trash
 
 import (
 	"fmt"
@@ -7,7 +7,7 @@ import (
 	"unsafe"
 )
 
-func trashName() string { return "Recycle Bin" }
+func Name() string { return "Recycle Bin" }
 
 var procSHFileOperationW = syscall.NewLazyDLL("shell32.dll").NewProc("SHFileOperationW")
 
@@ -32,10 +32,10 @@ const (
 	fofWantNukeWarning = 0x4000
 )
 
-// moveToTrash sends path to the Recycle Bin. If Windows can't recycle it (too
+// Move sends path to the Recycle Bin. If Windows can't recycle it (too
 // big for the bin, or a drive without one) it asks before deleting for good
 // instead of silently destroying it.
-func moveToTrash(path string) error {
+func Move(path string) error {
 	abs, err := filepath.Abs(path)
 	if err != nil {
 		return err

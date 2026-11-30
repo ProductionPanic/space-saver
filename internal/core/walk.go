@@ -91,5 +91,22 @@ func Walk(root string, mods []Module, hist *history.History, progress func(WalkP
 		}
 		return nil
 	})
+	if res.Err != nil {
+		return res
+	}
+	for _, m := range mods {
+		f, ok := m.(Finalizer)
+		if !ok {
+			continue
+		}
+		items := f.Finalize(func(status string) {
+			if progress != nil {
+				progress(WalkProgress{Count: len(res.Items), Bytes: bytes, Dir: m.Name() + ": " + status})
+			}
+		})
+		for _, it := range items {
+			add(m, it)
+		}
+	}
 	return res
 }

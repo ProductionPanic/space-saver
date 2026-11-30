@@ -218,7 +218,7 @@ func (m *Model) folderLine(f *folderRow, cur bool, w int) string {
 func (m *Model) viewConfirm() string {
 	var b strings.Builder
 	b.WriteString(m.header(m.root))
-	sel := m.selected()
+	sel, dropped := runnable(m.selected())
 	var size int64
 	byMod := map[core.Module][]*core.Item{}
 	for _, it := range sel {
@@ -226,6 +226,9 @@ func (m *Model) viewConfirm() string {
 		byMod[it.Module] = append(byMod[it.Module], it)
 	}
 	fmt.Fprintf(&b, "  %s\n\n", bold.Render(fmt.Sprintf("Process %d selected items (%s)?", len(sel), core.HumanBytes(size))))
+	if dropped > 0 {
+		b.WriteString("  " + warnStyle.Render(fmt.Sprintf("%d files are selected in two modules; each is handled once, by the module that frees the most.", dropped)) + "\n\n")
+	}
 	for _, mod := range m.mods {
 		items := byMod[mod]
 		if len(items) == 0 {

@@ -19,7 +19,7 @@ var (
 	errStyle    = lipgloss.NewStyle().Foreground(lipgloss.Color("196"))
 	cursorStyle = lipgloss.NewStyle().Foreground(lipgloss.Color("231")).Bold(true)
 	keyStyle    = lipgloss.NewStyle().Foreground(lipgloss.Color("141"))
-	kindColors  = map[string]string{"IMG": "39", "VID": "205", "DIR": "214"}
+	kindColors  = map[string]string{"IMG": "39", "VID": "205", "DIR": "214", "DUP": "177"}
 )
 
 func kindLabel(k string) string {

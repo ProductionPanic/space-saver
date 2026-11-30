@@ -15,6 +15,7 @@ import (
 
 	"github.com/ProductionPanic/space-saver/internal/core"
 	"github.com/ProductionPanic/space-saver/internal/devjunk"
+	"github.com/ProductionPanic/space-saver/internal/dupes"
 	"github.com/ProductionPanic/space-saver/internal/history"
 	"github.com/ProductionPanic/space-saver/internal/media"
 	"github.com/ProductionPanic/space-saver/internal/tui"
@@ -27,6 +28,7 @@ var registry = []struct {
 }{
 	{"media", func() core.Module { return media.New() }},
 	{"devjunk", func() core.Module { return devjunk.New() }},
+	{"dupes", func() core.Module { return dupes.New() }},
 }
 
 func main() {

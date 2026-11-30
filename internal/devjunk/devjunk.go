@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"github.com/ProductionPanic/space-saver/internal/core"
+	"github.com/ProductionPanic/space-saver/internal/trash"
 )
 
 const kindDir = "DIR"
@@ -59,7 +60,7 @@ func (m *Module) Options() []core.Option {
 			if m.permanent {
 				return "deleted permanently"
 			}
-			return trashName()
+			return trash.Name()
 		}, Cycle: func() { m.permanent = !m.permanent }},
 	}
 }
@@ -118,10 +119,7 @@ func (m *Module) ConfirmLines(items []*core.Item) []string {
 	for _, e := range order {
 		parts = append(parts, fmt.Sprintf("%s %d", e, ecos[e]))
 	}
-	where := "moved to the " + trashName() + " (empty it to actually free the space)"
-	if m.permanent {
-		where = "deleted permanently"
-	}
+	where := trash.Where(m.permanent)
 	return []string{
 		fmt.Sprintf("%d folders (%s): %s", len(items), core.HumanBytes(size), strings.Join(parts, " · ")),
 		"They will be " + where + ".",
@@ -151,31 +149,12 @@ func (m *Module) Process(ctx context.Context, it *core.Item, job core.Job) core.
 		res.Status, res.Reason = core.StatusFailed, "no longer a folder"
 		return res
 	}
-	if m.permanent {
-		err = removeAll(it.Path)
-	} else {
-		err = moveToTrash(it.Path)
-	}
-	if err != nil {
+	if err := trash.Remove(it.Path, m.permanent); err != nil {
 		res.Status, res.Reason = core.StatusFailed, err.Error()
 		return res
 	}
 	res.Status, res.NewSize = core.StatusOK, 0
 	return res
-}
-
-// removeAll is os.RemoveAll that also copes with read-only files.
-func removeAll(path string) error {
-	if err := os.RemoveAll(path); err == nil {
-		return nil
-	}
-	filepath.WalkDir(path, func(p string, d fs.DirEntry, err error) error {
-		if err == nil {
-			os.Chmod(p, 0o777)
-		}
-		return nil
-	})
-	return os.RemoveAll(path)
 }
 
 func dirSize(path string) int64 {

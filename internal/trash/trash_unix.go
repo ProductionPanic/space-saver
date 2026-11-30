@@ -1,6 +1,6 @@
 //go:build !windows
 
-package devjunk
+package trash
 
 import (
 	"errors"
@@ -14,13 +14,13 @@ import (
 	"time"
 )
 
-func trashName() string { return "Trash" }
+func Name() string { return "Trash" }
 
-// moveToTrash moves path into the user's trash: ~/.Trash on macOS, the
+// Move moves path into the user's trash: ~/.Trash on macOS, the
 // freedesktop.org trash ($XDG_DATA_HOME/Trash) elsewhere. Only works when the
 // folder is on the same drive as the trash; otherwise it says so instead of
 // copying gigabytes around.
-func moveToTrash(path string) error {
+func Move(path string) error {
 	abs, err := filepath.Abs(path)
 	if err != nil {
 		return err
@@ -65,7 +65,7 @@ func moveToTrash(path string) error {
 			os.Remove(filepath.Join(infoDir, name+".trashinfo"))
 		}
 		if errors.Is(err, syscall.EXDEV) {
-			return fmt.Errorf("on another drive than the Trash; use permanent delete (d)")
+			return fmt.Errorf("on another drive than the Trash; use permanent delete")
 		}
 		return err
 	}

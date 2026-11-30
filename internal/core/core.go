@@ -104,6 +104,15 @@ type Module interface {
 	Process(ctx context.Context, it *Item, job Job) Result
 }
 
+// Finalizer is an optional interface for modules that can only decide once
+// the whole folder has been seen, such as duplicate detection. Such a module
+// returns nil from Match and remembers candidates; after the walk, Finalize
+// returns the items to list. progress may be called (throttled) to show what
+// it is doing.
+type Finalizer interface {
+	Finalize(progress func(status string)) []*Item
+}
+
 // SkipError marks an item that was deliberately not processed.
 type SkipError struct{ Reason string }
 

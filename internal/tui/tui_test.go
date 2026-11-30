@@ -13,6 +13,7 @@ import (
 
 	"github.com/ProductionPanic/space-saver/internal/core"
 	"github.com/ProductionPanic/space-saver/internal/devjunk"
+	"github.com/ProductionPanic/space-saver/internal/dupes"
 	"github.com/ProductionPanic/space-saver/internal/media"
 )
 
@@ -208,5 +209,44 @@ func TestToggleModules(t *testing.T) {
 	}
 	if strings.Contains(m.View(), "a.jpg") {
 		t.Error("media is off but a.jpg is listed")
+	}
+}
+
+// A photo that is both compressible (media) and a duplicate copy (dupes)
+// must be handled once: by dupes, which frees the most.
+func TestFileSelectedByTwoModulesRunsOnce(t *testing.T) {
+	t.Setenv("SPACE_SAVER_HOME", t.TempDir())
+	root := t.TempDir()
+	data := make([]byte, 400<<10)
+	for i := range data {
+		data[i] = byte(i * 7)
+	}
+	old := time.Now().Add(-48 * time.Hour)
+	for i, p := range []string{"a/photo.jpg", "b/photo.jpg"} {
+		full := filepath.Join(root, filepath.FromSlash(p))
+		os.MkdirAll(filepath.Dir(full), 0o755)
+		os.WriteFile(full, data, 0o644)
+		ts := old.Add(time.Duration(i) * time.Hour)
+		os.Chtimes(full, ts, ts)
+	}
+	m := New(root, []core.Module{media.New(), dupes.New()}, nil, t.TempDir())
+	m.Update(tea.WindowSizeMsg{Width: 120, Height: 30})
+	m.Init()
+	pump(t, m, func() bool { return m.st == stBrowse })
+
+	sel := m.selected()
+	items, dropped := runnable(sel)
+	// media selected both photos, dupes selected b/photo.jpg (a is kept)
+	if len(sel) != 3 || dropped != 1 || len(items) != 2 {
+		t.Fatalf("selected %d, dropped %d, runnable %d", len(sel), dropped, len(items))
+	}
+	for _, it := range items {
+		if strings.HasSuffix(filepath.ToSlash(it.Path), "b/photo.jpg") && it.Kind != "DUP" {
+			t.Errorf("b/photo.jpg handled by %s, want dupes", it.Module.ID())
+		}
+	}
+	m.Update(key("c"))
+	if !strings.Contains(m.View(), "selected in two modules") {
+		t.Error("confirm screen doesn't explain the overlap")
 	}
 }

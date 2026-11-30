@@ -51,7 +51,9 @@ cmd/space-saver/     main package: flags and the module registry
 internal/core/       Item and Module types, the folder walk, the job runner
 internal/history/    "already handled" history, per-run logs, the app directory
 internal/media/      the media module: JPEG and video compression, ffmpeg detection
-internal/devjunk/    the devjunk module: project build folders, Recycle Bin / Trash
+internal/devjunk/    the devjunk module: project build folders
+internal/dupes/      the dupes module: duplicate files
+internal/trash/      Recycle Bin / Trash and permanent removal, shared by modules
 internal/tui/        Bubble Tea screens: scanning, list, confirm, progress, done
 docs/                demo GIF, its VHS tape and the demo-media generator
 ```
@@ -81,6 +83,9 @@ history and logs.
    - `Options` adds settings the user can cycle with a key.
    - `ConfirmLines` explains on the confirmation screen what is about to
      happen.
+   - Optional: implement `core.Finalizer` when you can only decide after
+     seeing everything (duplicates). Return nil from `Match`, remember
+     candidates, and return the items from `Finalize`.
 2. Register it in `registry` in `cmd/space-saver/main.go`.
 3. Add it to the module table in the README.
 
@@ -92,7 +97,8 @@ Rules for modules:
   the original at the very end, after checking the result.
 - Check that the original didn't change since it was indexed before touching
   it.
-- Prefer moving deleted things to the trash / Recycle Bin over removing them.
+- Prefer moving deleted things to the trash / Recycle Bin over removing them:
+  use `trash.Remove`.
 - Support `core.ModePreview` when it makes sense: write to `job.PreviewDir`
   and change nothing.
 

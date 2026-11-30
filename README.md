@@ -4,8 +4,9 @@ Win back disk space without losing what matters. space-saver indexes a folder,
 shows you where the space goes, and cleans up what you select: photos and
 videos are recompressed with a quality loss that is hard to notice, and
 leftover `node_modules`, `target`, `.venv` and other build folders of projects
-you no longer work on go to the Recycle Bin. It runs as a single Go binary
-with a terminal UI, and modules are pluggable.
+you no longer work on go to the Recycle Bin, as do duplicate copies of the
+same file. It runs as a single Go binary with a terminal UI, and modules are
+pluggable.
 
 ![space-saver: browsing a folder of photos and videos, then compressing them](docs/demo.gif)
 
@@ -16,6 +17,7 @@ with a terminal UI, and modules are pluggable.
 * **Careful by default:** a file is only replaced when the result is at least 10% smaller. Each new video is checked before it replaces the original, and dates and photo metadata are kept.
 * **Fast:** photos are compressed in parallel, and videos can use the GPU (NVIDIA NVENC) or the CPU (x265).
 * **Clear out old projects:** dependency and build folders of 20+ ecosystems, only where the project file that creates them is present, with how long each project has been idle.
+* **Find duplicates:** files with exactly the same content in more than one place; one copy of each is always kept.
 * **Remembers its work:** files it already handled are skipped on the next run.
 * **Extensible:** a module only decides what it matches and how to process one item. The UI, selection, progress, history and logs are shared.
 
@@ -73,6 +75,8 @@ changes nothing. Then you choose what to process.
 | `e` | media: switch the video encoder (GPU / CPU) |
 | `i` | dev folders: select projects idle for at least any / 30d / 90d / 180d / 1 year |
 | `d` | dev folders: Recycle Bin / Trash, or delete permanently |
+| `o` | duplicates: which copy to keep (oldest, newest, shortest path) |
+| `r` | duplicates: Recycle Bin / Trash, or delete permanently |
 | `m` | switch modules on and off |
 | `c` | process the selection (asks for confirmation first) |
 | `q` | quit; while processing, stop safely |
@@ -175,6 +179,29 @@ without one), it asks before deleting it for good. `d` switches to deleting
 permanently, which is faster. A pnpm `node_modules` mostly holds hard links
 into pnpm's store, so removing it frees less than its listed size.
 
+### Duplicates (`dupes` module)
+
+Finds files of 100 KB or more with exactly the same content: re-downloaded
+installers, photos copied into three backup folders, the same video in two
+projects. It reads as little as possible: files are compared by size first,
+then by a hash of their first 64 KB, and only files that still match are read
+in full (SHA-256). Hard links to the same file are not duplicates, since
+removing one frees nothing. Files inside hidden folders (`.git`, …) are left
+out, and so are online-only files of sync clients that support it (such as
+OneDrive files on demand), so nothing is downloaded. Other synced drives
+(for example a streaming network drive) may still download files as they
+are compared.
+
+One copy of every group is always **kept** and can't be selected: by default
+the oldest one, or the newest or the one with the shortest path (`o`). All
+other copies are selected and go to the Recycle Bin / Trash, or are deleted
+permanently (`r`). Right before a copy is removed, the kept copy is checked:
+if it is gone or changed since the scan, the copy stays.
+
+When one file is selected in two modules (a photo that is both compressible
+and a duplicate copy), it is handled once, by the module that frees the most,
+and the confirmation screen says so.
+
 ### Storage
 
 History, logs and previews live in `space-saver` in your user config
@@ -195,6 +222,7 @@ directory (`%APPDATA%` on Windows, `~/Library/Application Support` on macOS,
 |--------|--------------|
 | `media` | Compresses photos (JPEG) and videos (to H.265). |
 | `devjunk` | Removes dependency and build folders of idle projects. |
+| `dupes` | Removes duplicate copies of files, keeping one of each. |
 
 All modules scan the folder together. Press `m` to switch modules on and
 off: a switched-off module's items are hidden, left out of the totals and

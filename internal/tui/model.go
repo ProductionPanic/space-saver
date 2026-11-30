@@ -10,6 +10,7 @@ import (
 	"path/filepath"
 	"runtime"
 	"sort"
+	"strings"
 	"time"
 
 	"github.com/charmbracelet/bubbles/progress"
@@ -354,7 +355,8 @@ func (m *Model) handleKey(k tea.KeyMsg) (tea.Model, tea.Cmd) {
 	case stConfirm:
 		switch key {
 		case "y", "Y":
-			return m, m.startRun(core.ModeApply, m.selected())
+			items, _ := runnable(m.selected())
+			return m, m.startRun(core.ModeApply, items)
 		case "n", "N", "esc", "q":
 			m.st = stBrowse
 		case "ctrl+c":
@@ -516,6 +518,26 @@ func setSelected(items []*core.Item, v bool) {
 			it.Selected = v
 		}
 	}
+}
+
+// runnable makes sure every path is handled by one module only (say a photo
+// selected for compression and as a duplicate to remove): the item that frees
+// the most wins. It returns the items to run and how many were dropped.
+func runnable(sel []*core.Item) ([]*core.Item, int) {
+	best := map[string]*core.Item{}
+	for _, it := range sel {
+		k := strings.ToLower(it.Path)
+		if b, ok := best[k]; !ok || it.Module.Estimate(it) > b.Module.Estimate(b) {
+			best[k] = it
+		}
+	}
+	var out []*core.Item
+	for _, it := range sel {
+		if best[strings.ToLower(it.Path)] == it {
+			out = append(out, it)
+		}
+	}
+	return out, len(sel) - len(out)
 }
 
 func (m *Model) selected() []*core.Item {
