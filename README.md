@@ -15,7 +15,7 @@ pluggable.
 * **Pick what to shrink:** select files or whole folders, or filter to photos or videos.
 * **Preview first:** compress one file or a random sample into a separate folder and compare them side by side. Nothing in your folder changes.
 * **Careful by default:** a file is only replaced when the result is at least 10% smaller. Each new video is checked before it replaces the original, and dates and photo metadata are kept.
-* **Fast:** photos are compressed in parallel, and videos can use the GPU (NVIDIA NVENC) or the CPU (x265).
+* **Fast:** photos are compressed in parallel, and videos can use the GPU (NVIDIA NVENC, Apple VideoToolbox) or the CPU (x265).
 * **Clear out old projects:** dependency and build folders of 20+ ecosystems, only where the project file that creates them is present, with how long each project has been idle.
 * **Find duplicates:** files with exactly the same content in more than one place; one copy of each is always kept.
 * **Remembers its work:** files it already handled are skipped on the next run.
@@ -52,8 +52,8 @@ This installs a binary called `space-saver` in `$(go env GOPATH)/bin`.
 
 ### Platforms
 space-saver is developed on Windows and also builds and runs on macOS and
-Linux. GPU encoding needs an NVIDIA card. Without one, videos are encoded on
-the CPU.
+Linux. GPU encoding needs an NVIDIA card, or a Mac with Apple silicon. Without
+one, videos are encoded on the CPU.
 
 ---
 
@@ -135,9 +135,13 @@ and make sure you have a backup or a sync service with version history.
 
 #### GPU encoding
 
-`e` switches between **NVENC** (NVIDIA GPU: much faster, files somewhat
-larger) and **x265** (CPU: slower, smallest files). NVENC is used by default
-when it works.
+`e` switches between the GPU encoder and **x265** (CPU: slower, smallest
+files). The GPU encoder is **VideoToolbox** on a Mac with Apple silicon and
+**NVENC** on an NVIDIA card. It is much faster, but the files are larger at the
+same quality (VideoToolbox's files can be two to three times the size of
+x265's). NVENC is used by default when it works. On a Mac, x265 stays the
+default because VideoToolbox gives back much less space; switch to it with `e`
+when speed matters more.
 
 Recent ffmpeg builds need a recent NVIDIA driver for NVENC. Older cards that
 no longer get driver updates (such as the GTX 10 series, whose last driver

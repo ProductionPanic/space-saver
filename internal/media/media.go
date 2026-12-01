@@ -32,7 +32,7 @@ type Preset struct {
 	Name          string
 	JPEGQuality   int
 	MaxImageDim   int // longest side in px, 0 = keep
-	CRF           int // x265 CRF; NVENC uses CRF+2 as CQ
+	CRF           int // x265 CRF; hardware encoders derive their quality from it (hwArgs)
 	MaxVideoShort int // shortest side in px (1080 = 1080p), 0 = keep
 	EstImg        float64
 	EstVid        float64
@@ -92,8 +92,11 @@ type Module struct {
 
 func New() *Module {
 	m := &Module{tools: DetectTools()}
-	if m.tools.NVENC != "" {
-		m.encoder = EncNVENC
+	// NVENC is the default when it works. VideoToolbox is not: its files are
+	// about three times the size of x265's at the same quality, too big a
+	// trade for a tool meant to save space. `e` switches to it.
+	if m.tools.HW != "" && m.tools.HWEnc == EncNVENC {
+		m.encoder = m.tools.HWEnc
 	}
 	return m
 }
@@ -110,13 +113,18 @@ func (m *Module) Options() []core.Option {
 		{Key: "p", Label: "Preset", Value: func() string { return m.preset().describe() },
 			Cycle: func() { m.presetIdx = (m.presetIdx + 1) % len(presets) }},
 		{Key: "e", Label: "Video encoder", Value: func() string {
-			if m.tools.NVENC == "" {
+			if m.tools.HW == "" {
 				return m.encoder.String() + " (no GPU encoder)"
 			}
 			return m.encoder.String()
 		}, Cycle: func() {
-			if m.tools.NVENC != "" {
-				m.encoder = 1 - m.encoder
+			if m.tools.HW == "" {
+				return
+			}
+			if m.encoder == EncX265 {
+				m.encoder = m.tools.HWEnc
+			} else {
+				m.encoder = EncX265
 			}
 		}},
 	}
@@ -216,7 +224,7 @@ func (m *Module) LaneWorkers(lane string) int {
 	if lane == kindImage {
 		return 4
 	}
-	if m.encoder == EncNVENC {
+	if m.encoder != EncX265 {
 		return 2
 	}
 	return 1 // x265 already uses all cores

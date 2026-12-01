@@ -20,13 +20,17 @@ import (
 type Encoder int
 
 const (
-	EncX265  Encoder = iota // CPU, best quality per MB, slow
-	EncNVENC                // NVIDIA GPU, much faster, files a bit larger
+	EncX265         Encoder = iota // CPU, best quality per MB, slow
+	EncNVENC                       // NVIDIA GPU, much faster, files a bit larger
+	EncVideoToolbox                // Apple media engine, much faster, files a bit larger
 )
 
 func (e Encoder) String() string {
-	if e == EncNVENC {
+	switch e {
+	case EncNVENC:
 		return "NVENC (GPU)"
+	case EncVideoToolbox:
+		return "VideoToolbox (GPU)"
 	}
 	return "x265 (CPU)"
 }
@@ -35,8 +39,9 @@ func (e Encoder) String() string {
 type Tools struct {
 	FFmpeg  string // used for probing and x265
 	FFprobe string
-	NVENC   string // ffmpeg binary whose hevc_nvenc works with this GPU driver, "" = none
-	nvencOf string // human description of where NVENC comes from
+	HW      string  // ffmpeg binary whose hardware encoder works here, "" = none
+	HWEnc   Encoder // which hardware encoder HW runs (NVENC or VideoToolbox)
+	hwOf    string  // human description of where the hardware encoder comes from
 }
 
 // bundledDir holds an optional extra ffmpeg build, e.g. an older one whose
@@ -76,9 +81,13 @@ func DetectTools() Tools {
 			t.FFmpeg, t.FFprobe = "", ""
 		}
 	}
+	if runtime.GOOS == "darwin" && t.FFmpeg != "" && encoderWorks(t.FFmpeg, EncVideoToolbox) {
+		t.HW, t.HWEnc, t.hwOf = t.FFmpeg, EncVideoToolbox, "VideoToolbox"
+		return t
+	}
 	for _, c := range []struct{ bin, desc string }{{t.FFmpeg, "ffmpeg on PATH"}, {bundled, "bundled ffmpeg"}} {
-		if c.bin != "" && nvencWorks(c.bin) {
-			t.NVENC, t.nvencOf = c.bin, c.desc
+		if c.bin != "" && encoderWorks(c.bin, EncNVENC) {
+			t.HW, t.HWEnc, t.hwOf = c.bin, EncNVENC, "NVENC ("+c.desc+")"
 			break
 		}
 	}
@@ -89,22 +98,37 @@ func (t Tools) Summary() string {
 	if t.FFmpeg == "" {
 		return "ffmpeg not found: videos can't be compressed (winget install Gyan.FFmpeg)"
 	}
-	if t.NVENC == "" {
+	if t.HW == "" {
 		return "ffmpeg found · GPU encoding unavailable, using CPU (x265)"
 	}
-	return "ffmpeg found · GPU encoding via " + t.nvencOf
+	return "ffmpeg found · GPU encoding via " + t.hwOf
 }
 
-func nvencArgs(cq int) []string {
+// hwArgs are the ffmpeg video arguments for a hardware encoder, with quality
+// derived from the preset's x265 CRF so every encoder follows the presets.
+func hwArgs(e Encoder, crf int) []string {
+	if e == EncVideoToolbox {
+		return []string{"-c:v", "hevc_videotoolbox", "-q:v", strconv.Itoa(vtQuality(crf)),
+			"-pix_fmt", "yuv420p"}
+	}
 	return []string{"-c:v", "hevc_nvenc", "-preset", "p6", "-tune", "hq", "-rc", "vbr",
-		"-cq", strconv.Itoa(cq), "-b:v", "0", "-spatial-aq", "1", "-pix_fmt", "yuv420p"}
+		"-cq", strconv.Itoa(crf + 2), "-b:v", "0", "-spatial-aq", "1", "-pix_fmt", "yuv420p"}
 }
 
-func nvencWorks(ffmpeg string) bool {
+// vtQuality maps an x265 CRF to VideoToolbox's -q:v (1-100, higher is
+// better), calibrated with VMAF so both land at a similar quality.
+func vtQuality(crf int) int {
+	return max(1, min(100, 121-2*crf)) // CRF 28 → 65, 26 → 69, 23 → 75
+}
+
+// encoderWorks test-encodes a short clip: an encoder can be listed by ffmpeg
+// yet fail at runtime (old driver, no media engine, Intel Mac without
+// constant-quality mode).
+func encoderWorks(ffmpeg string, e Encoder) bool {
 	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
 	defer cancel()
 	args := append([]string{"-hide_banner", "-loglevel", "error", "-f", "lavfi", "-i", "testsrc=size=640x360:duration=0.5"},
-		nvencArgs(28)...)
+		hwArgs(e, 26)...)
 	args = append(args, "-f", "null", "-")
 	return exec.CommandContext(ctx, ffmpeg, args...).Run() == nil
 }
@@ -192,9 +216,9 @@ func (m *Module) encodeVideo(ctx context.Context, src, out string, progress func
 		// scale the shortest side down, works for portrait and landscape
 		args = append(args, "-vf", fmt.Sprintf("scale='if(gte(iw,ih),-2,%d)':'if(gte(iw,ih),%d,-2)'", s, s))
 	}
-	if m.encoder == EncNVENC && m.tools.NVENC != "" {
-		ffmpeg = m.tools.NVENC
-		args = append(args, nvencArgs(p.CRF+2)...)
+	if m.encoder != EncX265 && m.encoder == m.tools.HWEnc && m.tools.HW != "" {
+		ffmpeg = m.tools.HW
+		args = append(args, hwArgs(m.encoder, p.CRF)...)
 	} else {
 		args = append(args, "-c:v", "libx265", "-preset", "medium", "-crf", strconv.Itoa(p.CRF),
 			"-pix_fmt", "yuv420p", "-x265-params", "log-level=error")

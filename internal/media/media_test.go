@@ -159,6 +159,29 @@ func TestVideoInPlace(t *testing.T) {
 	}
 }
 
+// TestVideoHardwareEncoder runs a full encode with the GPU encoder this
+// machine has (VideoToolbox on a Mac, NVENC on an NVIDIA box).
+func TestVideoHardwareEncoder(t *testing.T) {
+	pathTools(t)
+	tools := DetectTools()
+	if tools.HW == "" {
+		t.Skip("no working hardware encoder")
+	}
+	dir := t.TempDir()
+	p := filepath.Join(dir, "clip.mp4")
+	makeVideo(t, tools, p, "-c:v", "libx264", "-b:v", "20M", "-c:a", "aac")
+	m := &Module{tools: tools, encoder: tools.HWEnc}
+	r := m.Process(context.Background(), item(t, m, p), core.Job{Mode: core.ModeApply, TmpDir: dir})
+	if r.Status != core.StatusOK {
+		t.Fatalf("%s: status %v: %s", tools.HWEnc, r.Status, r.Reason)
+	}
+	pr, err := m.probe(context.Background(), p)
+	if err != nil || pr.VCodec != "hevc" {
+		t.Fatalf("probe after: %+v %v", pr, err)
+	}
+	t.Logf("%s: %d -> %d bytes", tools.HWEnc, r.OldSize, r.NewSize)
+}
+
 func TestVideoConvertAVI(t *testing.T) {
 	tools := pathTools(t)
 	dir := t.TempDir()
@@ -226,7 +249,7 @@ func (e fsEntry) Info() (os.FileInfo, error) { return e.FileInfo, nil }
 
 func TestDetectTools(t *testing.T) {
 	tools := DetectTools()
-	t.Logf("ffmpeg=%s nvenc=%q · %s", tools.FFmpeg, tools.NVENC, tools.Summary())
+	t.Logf("ffmpeg=%s hw=%q (%s) · %s", tools.FFmpeg, tools.HW, tools.HWEnc, tools.Summary())
 }
 
 func TestTypeScriptAndGoModAreNotVideos(t *testing.T) {
