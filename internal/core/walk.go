@@ -2,6 +2,7 @@ package core
 
 import (
 	"io/fs"
+	"os"
 	"path/filepath"
 	"strings"
 	"time"
@@ -53,24 +54,7 @@ func Walk(root string, mods []Module, hist *history.History, progress func(WalkP
 		bytes += it.Size
 	}
 
-	res.Err = filepath.WalkDir(root, func(p string, d fs.DirEntry, err error) error {
-		if err != nil {
-			if p == root {
-				return err
-			}
-			res.Unreadable++
-			if d != nil && d.IsDir() {
-				return fs.SkipDir
-			}
-			return nil
-		}
-		if d.IsDir() && p != root {
-			name := d.Name()
-			if strings.EqualFold(name, "$RECYCLE.BIN") || name == "System Volume Information" {
-				return fs.SkipDir
-			}
-		}
-		skip := false
+	match := func(p string, d fs.DirEntry) (skip bool) {
 		for _, m := range mods {
 			it, s := m.Match(p, d)
 			if it != nil {
@@ -86,11 +70,51 @@ func Walk(root string, mods []Module, hist *history.History, progress func(WalkP
 			}
 			progress(WalkProgress{Count: len(res.Items), Bytes: bytes, Dir: dir})
 		}
-		if skip && d.IsDir() && p != root {
-			return fs.SkipDir
+		return skip
+	}
+
+	// Same order and rules as filepath.WalkDir, so modules see exactly what
+	// they used to, one call at a time. Only the listing of the directories
+	// the walk may enter next runs ahead, in the background (see readAhead).
+	ra := newReadAhead()
+	var visit func(p string, d fs.DirEntry, l *listing)
+	visit = func(p string, d fs.DirEntry, l *listing) {
+		if d.IsDir() && p != root {
+			name := d.Name()
+			if strings.EqualFold(name, "$RECYCLE.BIN") || name == "System Volume Information" {
+				return
+			}
 		}
-		return nil
-	})
+		if skip := match(p, d); !d.IsDir() || skip && p != root {
+			return
+		}
+		if l == nil {
+			l = ra.read(p)
+		}
+		entries, err := l.wait()
+		if err != nil {
+			if p == root {
+				res.Err = err
+			} else {
+				res.Unreadable++
+			}
+			return
+		}
+		next := make([]*listing, len(entries))
+		for i, e := range entries {
+			if e.IsDir() {
+				next[i] = ra.read(filepath.Join(p, e.Name()))
+			}
+		}
+		for i, e := range entries {
+			visit(filepath.Join(p, e.Name()), e, next[i])
+		}
+	}
+	if info, err := os.Lstat(root); err != nil {
+		res.Err = err
+	} else {
+		visit(root, fs.FileInfoToDirEntry(info), nil)
+	}
 	if res.Err != nil {
 		return res
 	}
