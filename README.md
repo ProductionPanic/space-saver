@@ -34,7 +34,13 @@ pluggable.
 * **Go 1.27+** to build from source.
 
 ### Install
-Download a binary for your platform from the
+On macOS or Linux, with [Homebrew](https://brew.sh):
+
+```bash
+brew install productionpanic/tap/space-saver
+```
+
+Or download a binary for your platform from the
 [releases page](https://github.com/ProductionPanic/space-saver/releases), or
 build it with Go:
 
