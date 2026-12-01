@@ -37,6 +37,7 @@ type candidate struct {
 	path string
 	size int64
 	mod  time.Time
+	chg  int64 // change time, see changeTime
 }
 
 type group struct {
@@ -55,6 +56,7 @@ type Module struct {
 	groups    []*group
 	cloudOnly int
 	readErrs  int
+	root      string // first directory Match sees: the scan root
 }
 
 func New() *Module { return &Module{} }
@@ -92,6 +94,9 @@ func (m *Module) Options() []core.Option {
 
 func (m *Module) Match(path string, d fs.DirEntry) (*core.Item, bool) {
 	if d.IsDir() {
+		if m.root == "" {
+			m.root = path // Walk shows the root first
+		}
 		return nil, strings.HasPrefix(d.Name(), ".") // .git and friends
 	}
 	if !d.Type().IsRegular() {
@@ -105,15 +110,26 @@ func (m *Module) Match(path string, d fs.DirEntry) (*core.Item, bool) {
 		m.cloudOnly++
 		return nil, false
 	}
-	m.cands = append(m.cands, candidate{path: path, size: info.Size(), mod: info.ModTime()})
+	m.cands = append(m.cands, candidate{path: filepath.Clean(path), size: info.Size(), mod: info.ModTime(), chg: changeTime(info)})
 	return nil, false
 }
 
 // Finalize finds the duplicate groups: same size, then same first 64 KB, then
 // same full content (SHA-256). Hard links to one file are not duplicates.
 func (m *Module) Finalize(progress func(string)) []*core.Item {
-	cands := m.cands
-	m.cands = nil
+	cands, root := m.cands, m.root
+	m.cands, m.root = nil, ""
+
+	cache := loadHashCache()
+	defer func() {
+		seen := make(map[string]bool, len(cands))
+		for _, c := range cands {
+			seen[c.path] = true
+		}
+		cache.prune(root, seen)
+		cache.save()
+	}()
+	head, full := cache.cached(kindHead, headHash), cache.cached(kindFull, fullHash)
 
 	bySize := map[int64][]candidate{}
 	for _, c := range cands {
@@ -129,12 +145,12 @@ func (m *Module) Finalize(progress func(string)) []*core.Item {
 	h := newHasher(progress)
 	var sets [][]candidate
 	for _, l := range sameSize {
-		for _, sub := range h.split(l, headHash) {
+		for _, sub := range h.split(l, head) {
 			if sub[0].size <= headSize {
 				sets = append(sets, sub) // the head was the whole file
 				continue
 			}
-			sets = append(sets, h.split(sub, fullHash)...)
+			sets = append(sets, h.split(sub, full)...)
 		}
 	}
 	m.readErrs = h.errs

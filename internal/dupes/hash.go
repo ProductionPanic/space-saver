@@ -52,7 +52,7 @@ func newHasher(progress func(string)) *hasher { return &hasher{progress: progres
 
 // split hashes every candidate with fn and returns the subsets (of 2 or
 // more) that share a hash. Unreadable files are dropped.
-func (h *hasher) split(l []candidate, fn func(string) (digest, error)) [][]candidate {
+func (h *hasher) split(l []candidate, fn func(candidate) (digest, error)) [][]candidate {
 	sums := make([]digest, len(l))
 	ok := make([]bool, len(l))
 	var wg sync.WaitGroup
@@ -62,7 +62,7 @@ func (h *hasher) split(l []candidate, fn func(string) (digest, error)) [][]candi
 		sem <- struct{}{}
 		go func() {
 			defer func() { <-sem; wg.Done() }()
-			d, err := fn(c.path)
+			d, err := fn(c)
 			h.tick(c.path, err)
 			sums[i], ok[i] = d, err == nil
 		}()

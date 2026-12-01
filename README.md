@@ -220,6 +220,10 @@ directory (`%APPDATA%` on Windows, `~/Library/Application Support` on macOS,
 
 * `history.jsonl`: files that were handled, with their size and date. A file
   that changes afterwards is offered again.
+* `hashes.json`: content hashes from the duplicate search, so unchanged files
+  aren't read again on the next scan. A hash is only reused while the file's
+  size, modification time and (on macOS and Linux) change time are the same.
+  Safe to delete; it is rebuilt as needed.
 * `logs/`: one log per run, with every file's old and new size.
 * `preview/`: preview runs, with `name.1-original.ext` and
   `name.2-compressed.ext` side by side.
