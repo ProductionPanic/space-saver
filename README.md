@@ -62,6 +62,7 @@ one, videos are encoded on the CPU.
 ```
 space-saver [folder]              index a folder (default: the current one) with all modules
 space-saver -m media [folder]     start with only these modules switched on (comma separated)
+space-saver -version             print the version
 ```
 
 space-saver first indexes the folder: it reads only names and sizes, and

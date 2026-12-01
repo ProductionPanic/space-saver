@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"runtime/debug"
 	"slices"
 	"strings"
 
@@ -20,6 +21,21 @@ import (
 	"github.com/ProductionPanic/space-saver/internal/media"
 	"github.com/ProductionPanic/space-saver/internal/tui"
 )
+
+// version is set at release time by GoReleaser (-ldflags -X main.version=…).
+var version = ""
+
+// versionString is the release version, else the module version Go records
+// for `go install …@vX.Y.Z`, else "dev" for a local build.
+func versionString() string {
+	if version != "" {
+		return version
+	}
+	if bi, ok := debug.ReadBuildInfo(); ok && bi.Main.Version != "" && bi.Main.Version != "(devel)" {
+		return strings.TrimPrefix(bi.Main.Version, "v")
+	}
+	return "dev"
+}
 
 // registry lists every available module. Adding a module = one line here.
 var registry = []struct {
@@ -37,11 +53,16 @@ func main() {
 		ids = append(ids, r.id)
 	}
 	modFlag := flag.String("m", strings.Join(ids, ","), "modules switched on at start, comma separated ("+strings.Join(ids, ", ")+"); toggle them with m in the UI")
+	showVersion := flag.Bool("version", false, "print the version and exit")
 	flag.Usage = func() {
-		fmt.Fprintf(os.Stderr, "Usage: space-saver [-m modules] [folder]\n\n")
+		fmt.Fprintf(os.Stderr, "Usage: space-saver [-m modules] [folder]\n       space-saver -version\n\n")
 		flag.PrintDefaults()
 	}
 	flag.Parse()
+	if *showVersion {
+		fmt.Println("space-saver " + versionString())
+		return
+	}
 
 	root := "."
 	if flag.NArg() > 0 {
